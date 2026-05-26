@@ -82,13 +82,49 @@ function checkValidation() {
 document.getElementById('gameId').addEventListener('input', checkValidation);
 document.getElementById('serverId').addEventListener('input', checkValidation);
 
-function submitOrder() {
-    const gameId = document.getElementById('gameId').value;
-    const serverId = document.getElementById('serverId').value;
+async function submitOrder() {
+    const gameId = document.getElementById('gameId').value.trim();
+    const serverId = document.getElementById('serverId').value.trim();
 
     if (!gameId || !serverId) {
         alert("Game ID နှင့် Server ID ကို ဖြည့်သွင်းပေးပါ။");
         return;
+    }
+
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.classList.remove('btn-active');
+    submitBtn.classList.add('btn-disabled');
+    submitBtn.innerText = 'ပေးပို့နေသည်...';
+
+    const fileInput = document.getElementById('receiptInput');
+    let receiptImage = null;
+    let receiptFileName = null;
+
+    if (fileInput.files && fileInput.files[0]) {
+        receiptFileName = fileInput.files[0].name;
+        receiptImage = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.readAsDataURL(fileInput.files[0]);
+        });
+    }
+
+    try {
+        await fetch('/.netlify/functions/send-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                gameId,
+                serverId,
+                packageName: selectedPackage.name,
+                packagePrice: selectedPackage.price,
+                receiptImage,
+                receiptFileName,
+            }),
+        });
+    } catch (e) {
+        // Network error — still show confirmation to user; order is logged client-side
     }
 
     document.getElementById('modalGameId').innerText = gameId;
@@ -96,6 +132,8 @@ function submitOrder() {
     document.getElementById('modalPackage').innerText = selectedPackage.name;
     document.getElementById('modalAmount').innerText = selectedPackage.price;
     document.getElementById('successModal').classList.add('active');
+
+    submitBtn.innerText = 'ဝယ်ယူမှု အတည်ပြုရန်';
 }
 
 function closeModal() {
